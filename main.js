@@ -1362,13 +1362,17 @@ window.addEventListener('resize', () => {
 /*  VR-сессия                                                          */
 /* ================================================================== */
 
+const headsetLike = /pico|quest|wolvic|oculus|vive|index/i.test(navigator.userAgent);
+
 if (navigator.xr) {
   navigator.xr.isSessionSupported('immersive-vr')
     .then((supported) => {
       vrButton.disabled = !supported;
       vrButton.textContent = supported ? 'Войти в VR' : 'VR не найден';
       if (!supported) {
-        $('vr-note').textContent = 'Гарнитура не обнаружена. Играйте мышью — сцена и физика те же.';
+        $('vr-note').textContent = headsetLike
+          ? 'Браузер не отдаёт immersive-vr. Обновите PICO Browser или откройте ссылку в Wolvic.'
+          : 'Гарнитура не обнаружена. Играйте мышью — сцена и физика те же.';
       }
     })
     .catch(() => {
@@ -1376,12 +1380,18 @@ if (navigator.xr) {
     });
 } else {
   vrButton.textContent = 'VR не поддерживается';
-  $('vr-note').textContent = 'Браузер не поддерживает WebXR. Играйте мышью — сцена и физика те же.';
+  $('vr-note').textContent = headsetLike
+    ? 'В этом браузере нет WebXR. Обновите PICO Browser (нужна свежая версия) или откройте ссылку в Wolvic.'
+    : 'Браузер не поддерживает WebXR. Играйте мышью — сцена и физика те же.';
 }
 
 vrButton.addEventListener('click', async () => {
   if (!navigator.xr) return;
   ensureAudio();
+
+  vrButton.disabled = true;
+  const label = vrButton.textContent;
+  vrButton.textContent = 'Подключение…';
 
   try {
     const session = await navigator.xr.requestSession('immersive-vr', {
@@ -1389,6 +1399,8 @@ vrButton.addEventListener('click', async () => {
     });
     await renderer.xr.setSession(session);
   } catch (error) {
+    vrButton.disabled = false;
+    vrButton.textContent = label;
     toast('Не удалось войти в VR: ' + (error?.message || error));
   }
 });
@@ -1398,6 +1410,13 @@ renderer.xr.addEventListener('sessionstart', () => {
   showOverlay(false);
   for (const controller of xrControllers) controller.visible = true;
   if (document.pointerLockElement) document.exitPointerLock();
+
+  // в шлеме экономим ресурсы: тени меньшего размера
+  sun.shadow.mapSize.set(1024, 1024);
+  if (sun.shadow.map) {
+    sun.shadow.map.dispose();
+    sun.shadow.map = null;
+  }
 });
 
 renderer.xr.addEventListener('sessionend', () => {
@@ -1409,6 +1428,15 @@ renderer.xr.addEventListener('sessionend', () => {
   camera.position.set(0, EYE_HEIGHT, 0);
   camera.rotation.set(pitch, yaw, 0);
   showOverlay(true);
+
+  vrButton.disabled = false;
+  vrButton.textContent = 'Войти в VR';
+
+  sun.shadow.mapSize.set(2048, 2048);
+  if (sun.shadow.map) {
+    sun.shadow.map.dispose();
+    sun.shadow.map = null;
+  }
 });
 
 /* ================================================================== */
