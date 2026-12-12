@@ -1,0 +1,6 @@
+# служебные и локальные файлы
+auth-log.txt
+*.log
+Thumbs.db
+Desktop.ini
+.DS_Store
